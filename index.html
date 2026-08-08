@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pilih Kartu 🐾</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#ffe9f3;
+    --bg2:#e6dbff;
+    --mystery-bg1:#ff9ecb;
+    --mystery-bg2:#c58bff;
+    --img-fallback-bg:#ffffff;
+    --accent:#ff6fa5;
+    --text-dark:#4a3b52;
+    --gold:#ffd166;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    overflow-x:hidden;
+    background:var(--bg1);
+    font-family:'Baloo 2',sans-serif;
+    color:var(--text-dark);
+    padding:24px 16px;
+    text-align:center;
+  }
+
+  .hidden{display:none;}
+
+  /* ===== BACKGROUND: mosaic foto (6 slot) + wash overlay ===== */
+  .bg-mosaic{
+    position:fixed;inset:0;z-index:-2;
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    grid-template-rows:repeat(2,1fr);
+  }
+  .bg-slot{position:relative;overflow:hidden;}
+  .bg-slot img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.05) brightness(.62);}
+  .bg-slot.no-image img{display:none;}
+  .bg-slot:nth-child(1){background:#ffd6e8;}
+  .bg-slot:nth-child(2){background:#e3d1ff;}
+  .bg-slot:nth-child(3){background:#c9e7ff;}
+  .bg-slot:nth-child(4){background:#ffe7c2;}
+  .bg-slot:nth-child(5){background:#d1ffe0;}
+  .bg-slot:nth-child(6){background:#ffd1d1;}
+
+  .bg-overlay{
+    position:fixed;inset:0;z-index:-1;
+    background:linear-gradient(160deg,rgba(255,233,243,.75),rgba(230,219,255,.75));
+  }
+
+  /* ===== panel konten di atas background ===== */
+  .page-content{
+    position:relative;z-index:1;
+    width:100%;max-width:620px;
+    background:rgba(255,255,255,.22);
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    border-radius:28px;
+    padding:30px 20px 26px;
+    box-shadow:0 10px 30px rgba(0,0,0,.10);
+  }
+
+  h1{font-size:1.5rem;margin:0 0 4px;}
+  p.subtitle{margin:0 0 6px;font-size:.92rem;opacity:.85;}
+
+  .cards-wrap{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:14px;
+    width:100%;
+    max-width:420px;
+    margin:26px auto 4px;
+  }
+  @media (min-width:640px){
+    .cards-wrap{max-width:520px;gap:20px;}
+  }
+
+  .card{
+    aspect-ratio:3/4;
+    perspective:1200px;
+    -webkit-perspective:1200px;
+    cursor:pointer;
+  }
+  .card-inner{
+    position:relative;width:100%;height:100%;
+    transition:transform .7s cubic-bezier(.4,.2,.2,1);
+    transform-style:preserve-3d;
+    -webkit-transform-style:preserve-3d;
+    will-change:transform;
+  }
+  .card.flipped .card-inner{
+    transform:rotateY(180deg);
+    -webkit-transform:rotateY(180deg);
+  }
+
+  .card-face{
+    position:absolute;inset:0;
+    border-radius:18px;
+    backface-visibility:hidden;
+    -webkit-backface-visibility:hidden;
+    box-shadow:0 8px 18px rgba(0,0,0,.15);
+  }
+
+  /* wajah PERTAMA: sisi misteri, belum ada gambar */
+  .card-front{
+    background:linear-gradient(135deg,var(--mystery-bg1),var(--mystery-bg2));
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:6px;color:#fff;position:relative;
+  }
+  .card-front .paw{font-size:1.5rem;}
+  .card-front .hint{font-weight:700;font-size:.62rem;line-height:1.15;animation:pulse 1.6s infinite;padding:0 4px;}
+  .card-number{
+    position:absolute;top:6px;left:6px;z-index:2;
+    background:rgba(0,0,0,.3);color:#fff;
+    font-size:.62rem;padding:1px 7px;border-radius:999px;
+  }
+
+  /* wajah KEDUA: gambar aslinya, muncul setelah diklik */
+  .card-back{
+    background:var(--img-fallback-bg);
+    transform:rotateY(180deg);
+    -webkit-transform:rotateY(180deg);
+    position:relative;
+  }
+  .card-back img{width:100%;height:100%;object-fit:cover;display:block;border-radius:18px;}
+  .card-back .placeholder{
+    display:none;
+    position:absolute;inset:0;
+    flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    color:#bbb;font-size:.6rem;padding:6px;text-align:center;
+  }
+  .card-back.no-image .placeholder{display:flex;}
+  .card-back.no-image img{display:none;}
+
+  .confirm-btn{
+    position:absolute;left:0;right:0;bottom:0;z-index:3;
+    background:linear-gradient(0deg,rgba(0,0,0,.6),rgba(0,0,0,0));
+    border:none;color:#fff;
+    font-family:inherit;font-weight:700;font-size:.6rem;line-height:1.2;
+    padding:14px 3px 7px;
+    cursor:pointer;animation:pulse 1.6s infinite;
+    border-bottom-left-radius:18px;border-bottom-right-radius:18px;
+  }
+  @keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.06);}}
+
+  .card.selected .card-face{box-shadow:0 0 0 4px var(--gold),0 8px 18px rgba(0,0,0,.2);}
+  .card.disabled{pointer-events:none;}
+  .card.disabled .card-face{filter:grayscale(70%);opacity:.4;}
+
+  .result-msg{
+    min-height:1.4em;font-weight:700;color:var(--accent);
+    opacity:0;transform:translateY(8px);transition:.4s;
+    margin-top:6px;
+  }
+  .result-msg.show{opacity:1;transform:translateY(0);}
+
+  /* tombol yang muncul begitu kartu di stage 1 sudah kekunci */
+  .eat-btn{
+    display:none;
+    margin:18px auto 0;
+    background:linear-gradient(135deg,var(--mystery-bg1),var(--mystery-bg2));
+    color:#fff;border:none;
+    font-family:inherit;font-weight:700;font-size:.92rem;
+    padding:11px 26px;border-radius:999px;
+    cursor:pointer;
+    box-shadow:0 6px 14px rgba(0,0,0,.18);
+  }
+  .eat-btn.show{display:inline-block;animation:popIn .35s ease;}
+  @keyframes popIn{from{opacity:0;transform:scale(.85);}to{opacity:1;transform:scale(1);}}
+
+  .reset-btn{
+    margin-top:18px;background:none;border:1px dashed #999;color:#666;
+    padding:6px 14px;border-radius:999px;font-family:inherit;font-size:.75rem;
+    cursor:pointer;opacity:.6;display:block;margin-left:auto;margin-right:auto;
+  }
+  .reset-btn:hover{opacity:1;}
+</style>
+</head>
+<body>
+
+  <div class="bg-mosaic" id="bgMosaic">
+    <div class="bg-slot"><img src="bg1.png" alt="" onerror="this.parentElement.classList.add('no-image')"></div>
+    <div class="bg-slot"><img src="bg2.png" alt="" onerror="this.parentElement.classList.add('no-image')"></div>
+    <div class="bg-slot"><img src="bg3.png" alt="" onerror="this.parentElement.classList.add('no-image')"></div>
+    <div class="bg-slot"><img src="bg4.png" alt="" onerror="this.parentElement.classList.add('no-image')"></div>
+    <div class="bg-slot"><img src="bg5.png" alt="" onerror="this.parentElement.classList.add('no-image')"></div>
+    <div class="bg-slot"><img src="bg6.png" alt="" onerror="this.parentElement.classList.add('no-image')"></div>
+  </div>
+  <div class="bg-overlay"></div>
+
+  <div class="page-content">
+
+    <!-- ===== STAGE 1: pilih kado ===== -->
+    <div id="stage1">
+      <h1>🐾 cayang pilih kartu mana? 🐾</h1>
+      <p class="subtitle">harus pilih lo ya kucing kecil, kalo engga aku mengeong keras</p>
+
+      <div class="cards-wrap" id="cardsWrap1">
+
+        <div class="card" data-index="1">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">1</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="kartu1.png" alt="Kartu 1" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh kartu1.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-index="2">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">2</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="kartu2.png" alt="Kartu 2" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh kartu2.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-index="3">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">3</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="kartu3.png" alt="Kartu 3" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh kartu3.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <p class="result-msg" id="resultMsg"></p>
+
+      <button class="eat-btn" id="eatBtn">🍽️ mau makan</button>
+      <button class="reset-btn" id="resetBtn1">↺ kucing kecil pengen barang yang lain hihi</button>
+    </div>
+
+    <!-- ===== STAGE 2: pilih makanan (9 pilihan) ===== -->
+    <div id="stage2" class="hidden">
+      <h1>🐾 kucing kecil mau makan apa? 🐾</h1>
+      <p class="subtitle">pilih makanan buat kita cayang</p>
+
+      <div class="cards-wrap" id="cardsWrap2">
+
+        <div class="card" data-index="1">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">1</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="makan1.png" alt="Makanan 1" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh makan1.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-index="2">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">2</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="makan2.png" alt="Makanan 2" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh makan2.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-index="3">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">3</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="makan3.png" alt="Makanan 3" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh makan3.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-index="4">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">4</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="makan4.png" alt="Makanan 4" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh makan4.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-index="5">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">5</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="makan5.png" alt="Makanan 5" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh makan5.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-index="6">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">6</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="makan6.png" alt="Makanan 6" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh makan6.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-index="7">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">7</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="makan7.png" alt="Makanan 7" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh makan7.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-index="8">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">8</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="makan8.png" alt="Makanan 8" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh makan8.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-index="9">
+          <div class="card-inner">
+            <div class="card-face card-front">
+              <span class="card-number">9</span>
+              <span class="paw">🐾</span>
+              <span class="hint">kucing kecil pilih ini</span>
+            </div>
+            <div class="card-face card-back">
+              <img src="makan9.png" alt="Makanan 9" onerror="this.parentElement.classList.add('no-image')">
+              <div class="placeholder">🐾<br>taruh makan9.png</div>
+              <button class="confirm-btn">🐱 kucing kecil pilih ini</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <p class="result-msg" id="resultMsg2"></p>
+
+      <button class="reset-btn" id="resetBtn2">↺ balik ke barangg dong cayang</button>
+    </div>
+
+  </div>
+
+<script>
+(function(){
+
+  // fungsi umum: pasang logic flip + lock buat sekumpulan kartu.
+  // dibikin generic biar stage1 (3 kartu) & stage2 (9 kartu) gak saling ganggu status "locked"-nya.
+  function setupCardGroup(cards, onConfirm){
+    var locked = false;
+
+    cards.forEach(function(card){
+      var btn = card.querySelector('.confirm-btn');
+
+      card.addEventListener('click', function(e){
+        if(locked) return;
+        if(e.target.closest('.confirm-btn')) return;
+        card.classList.toggle('flipped');
+      });
+
+      btn.addEventListener('click', function(e){
+        e.stopPropagation();
+        if(locked) return;
+        locked = true;
+        card.classList.add('flipped','selected');
+        cards.forEach(function(c){
+          if(c !== card) c.classList.add('disabled');
+        });
+        if(typeof onConfirm === 'function') onConfirm(card);
+      });
+    });
+
+    return {
+      reset: function(){
+        locked = false;
+        cards.forEach(function(c){
+          c.classList.remove('flipped','disabled','selected');
+        });
+      }
+    };
+  }
+
+  var stage1El = document.getElementById('stage1');
+  var stage2El = document.getElementById('stage2');
+  var eatBtn   = document.getElementById('eatBtn');
+
+  var stage1Cards = Array.prototype.slice.call(document.querySelectorAll('#cardsWrap1 .card'));
+  var stage2Cards = Array.prototype.slice.call(document.querySelectorAll('#cardsWrap2 .card'));
+
+  // stage 1: begitu kartu dipilih & dikunci, munculin tombol "mau makan"
+  var stage1Group = setupCardGroup(stage1Cards, function(){
+    eatBtn.classList.add('show');
+  });
+
+  // stage 2: 9 pilihan makanan, logic sama persis (flip -> pilih -> kunci)
+  var stage2Group = setupCardGroup(stage2Cards);
+
+  eatBtn.addEventListener('click', function(){
+    stage1El.classList.add('hidden');
+    stage2El.classList.remove('hidden');
+  });
+
+  document.getElementById('resetBtn1').addEventListener('click', function(){
+    stage1Group.reset();
+    eatBtn.classList.remove('show');
+  });
+
+  document.getElementById('resetBtn2').addEventListener('click', function(){
+    stage2Group.reset();
+    stage2El.classList.add('hidden');
+    stage1El.classList.remove('hidden');
+  });
+
+})();
+</script>
+
+</body>
+</html>
